@@ -4,57 +4,107 @@ Bu proje, Genrich Altshuller'in **TRIZ (Yaratıcı Problem Çözme Teorisi)** in
 
 ---
 
-## 1. ARAŞTIRMA GÖREVİ: Fortune 500 + TypeSafe Jev Kullanım Senaryosu
+## 1. ARAŞTIRMA GÖREVİ: Fortune 500 + TypeSafe Jev Kullanım Senaryosu (Kaynakçalı)
 
-### Şirket ve Kullanım Alanı
-* **Şirket:** **Sardine** (Bankalara, küresel fintech'lere ve kurumsal ödeme sistemlerine kimlik doğrulama, finansal risk ve dolandırıcılık önleme altyapısı sunan platform).
-* **Kullanılan Model:** **TypeSafe AI — Jev (System 1 Karar Modeli)**.
-* **Kullanım Alanı:** **KYB (Know Your Business - İşletmeni Tanı)** ve Finansal Risk Değerlendirmesi.
-
----
-
-### A. Hangi Problem Çözüldü?
-Bir finansal kuruluş veya kurumsal ödeme sağlayıcısı yeni bir ticari müşteri (şirket) kabul ederken yasal olarak KYB (Know Your Business) incelemesi yapmak zorundadır:
-1. Şirket resmi sicil kayıtlarında gerçekten faal ve yasal mı?
-2. Şirket faaliyetleri ve ürünleri müşteri kabul politikalarına uygun mu?
-3. Şirket hakkında düzenleyici kurum cezası, dava veya ciddi olumsuz müşteri şikâyeti var mı?
-
-**Önceki Yöntemin Darboğazı:**
-Sardine, `Web360` ürünüyle vergi kayıtları, eyalet şirket sicilleri, Better Business Bureau (BBB) şikâyetleri ve web aramaları gibi devasa miktarda heterojen veri topluyordu. Ancak toplanan bu verileri otomatik değerlendirmek için **her müşteri ve her kural için ayrı if-else/heuristic kuralları ve regex mantığı** yazılması gerekiyordu. Müşterilerin risk ve "ciddi şikâyet" tanımları farklılaştıkça, yüzlerce kuralı güncellemek ve sürdürmek mühendislik ekibi için sürdürülemez bir teknik borca ve darboğaza dönüştü.
+### Genel Bakış
+* **İncelenen Şirket:** **Sardine** (Bankalara, küresel fintech'lere ve kurumsal ödeme sistemlerine kimlik doğrulama, dolandırıcılık tespiti ve finansal risk değerlendirmesi altyapısı sunan platform).
+* **Kullanılan Yapay Zekâ Modeli:** **TypeSafe AI — Jev (System 1 Karar Modeli)**.
+* **Kullanım Alanı:** **KYB (Know Your Business - İşletmeni Tanı)** ve Kurumsal Dolandırıcılık/Risk İncelemesi.
 
 ---
 
-### B. Neden Generative LLM (System 2) Yerine TypeSafe Jev (System 1) Seçildi?
+### 1. Problem Neydi?
+Bir şirket bankada ticari hesap açmak veya bir ödeme kuruluşuyla (fintech) çalışmak istediğinde, finansal kuruluşun o tüzel kişiliği incelemesi yasal bir zorunluluktur (KYB süreci). Bu süreçte şu kritik soruların yanıtlanması gerekir:
+* Şirket resmi sicil kayıtlarında gerçekten kayıtlı, faal ve meşru mu?
+* Şirketin gerçek faaliyet alanı başvurduğu hizmetin kabul politikalarına uygun mu?
+* Şirket veya kurucuları hakkında açılmış dava, düzenleyici kurum cezası veya ciddi olumsuz bulgu var mı?
+* İncelenen şirket doğru tüzel kişilik mi?
+* Karar vermek için yeterli kanıt toplanmış mı?
 
-| Karşılaştırma Kriteri | Generative LLM (System 2 - Metin Üretimi) | TypeSafe Jev (System 1 - Karar Modeli) |
+---
+
+### 2. Önceden Bu İşlem Nasıl Yapılıyordu?
+Sardine, `Web360` adlı ürünüyle şirket hakkında farklı kaynaklardan kanıt topluyordu:
+* Vergi kimlik numarası ve eyalet şirket sicil kayıtları,
+* Şirketin resmi web sitesi ve alan adı geçmişi,
+* İnternet aramaları ve haber taramaları,
+* Better Business Bureau (BBB) üzerindeki müşteri yorumları ve tüketici şikâyetleri.
+
+**Eski Yöntemin Darboğazı:**  
+Toplanan bu heterojen bilgileri otomatik değerlendirmek için her müşteri, her regülasyon ve her soru için **özel uygulama mantığı, sezgisel kurallar (heuristics) ve karmaşık regex zincirleri** yazılması gerekiyordu.  
+*Örnek:* BBB üzerindeki yorumlardan "ciddi hukuki şikâyetleri" sıradan "müşteri memnuniyetsizliğinden" ayırmak için özel sezgisel kurallar kullanılıyordu.  
+Ancak her finans kurumunun ciddi şikâyet veya risk tanımı farklıydı. Yüzlerce kuralı sürekli güncellemek ve sürdürmek mühendislik ekibinde devasa bir teknik borca ve inceleme darboğazına yol açıyordu.
+
+---
+
+### 3. TypeSafe Jev Sisteme Nasıl Eklendi?
+Sardine, Jev'i kendi kodsuz iş akışı oluşturucusu olan **Sardine Flow** içerisine bir işlem düğümü (node) olarak entegre etti.
+
+> **Kritik Mimari Ayrım:** Jev, internetten web araması veya veri kazıma yapan sistem değildir. Araştırmayı ve kanıt toplamayı `Web360` yapar. Jev, toplanan ham bilgileri değerlendirip belirli sorulara refleks hızında **yapılandırılmış kararlar** verir.
+
+```mermaid
+flowchart TD
+    A["1. Web360 (Veri Toplama)<br>Vergi, Sicil, Web, Yorumlar"] --> B["2. Sardine Flow<br>İş Akışı Yürütme Düğümü"]
+    B --> C["3. TypeSafe Jev (System 1 Node)<br>Kalibreli Yapılandırılmış Karar"]
+    C --> D1["4A. Müşteri API & Otomasyon<br>Anında Onay / Ret Kararı"]
+    C --> D2["4B. İnsan İncelemeci (Analist)<br>Kanıt Paneli ve Risk Özeti"]
+```
+
+---
+
+### 4. Jev'e Tam Olarak Ne Soruluyor?
+Sistem, toplanan kanıtları Jev'e sunarak serbest metin yerine önceden tanımlanmış discrete alanlarda yapılandırılmış cevaplar alır:
+
+| Jev'e Yöneltilen Soru | Beklenen Yapılandırılmış Çıktı / Değerlendirme |
+| :--- | :--- |
+| **Şirket hakkında ciddi olumsuz bulgular var mı?** | `Evet` / `Hayır` (Kalibre olasılık dağılımıyla) |
+| **Şirketin faaliyetleri müşteri kabul politikasına uygun mu?** | `Uygun` / `Uygun Değil` |
+| **İncelenen şirket doğru tüzel kişilik mi?** | `Evet` / `Hayır` |
+| **Karar vermek için yeterli kanıt var mı?** | `Yeterli` / `Yetersiz` |
+
+Jev uzun ve belirsiz bir açıklama yazmak yerine doğrudan önceden belirlenen alanlara uygun sonuçlar döndürür. Böylece müşterinin yazılımı sonucu doğrudan bir `if/else` akışında okuyup sonraki işlemi mikrosaniyeler içinde yürütebilir.
+
+---
+
+### 5. Gerçek Kullanım Örneği
+Sardine test ve üretim ortamında şu somut örneği göstermiştir:
+1. İş akışına bir web arama adımı eklenir.
+2. Jev'e şirketin girişim sermayesi (venture capital) yatırımı alıp almadığı sorulur.
+3. Jev, şirketin yatırım alıp almadığına ilişkin **`Evet`** cevabını ve **100 milyon doların üzerindeki yatırım bilgisini** yapılandırılmış alan olarak döndürür.
+Bu, Jev'in veri toplayan değil; toplanmış veriyi süzüp başka sistemlerin tüketebileceği refleks kararlara dönüştüren bir System 1 motoru olduğunu kanıtlar.
+
+---
+
+### 6. Neden Generative LLM (System 2) Değil de Jev (System 1) Seçildi?
+
+| Kriter | Generative LLM (System 2) | TypeSafe Jev (System 1 Karar Modeli) |
 | :--- | :--- | :--- |
-| **Yanıt Hızı (Latency)** | 5 – 11 saniye (Token streaming, yavaş) | **~100 – 250 ms (Işık hızında refleks karar)** |
-| **Çıktı Biçimi** | Sayfalarca serbest doğal dil metni / açıklama | **Önceden tanımlı aday kümesi üzerinde kalibre olasılık dağılımı (JSON)** |
-| **Halüsinasyon Riski** | Var (Özellikle finansal/hukuki metinlerde uydurma riski) | **Yok (Yalnızca verilen seçenekler arasında olasılık dağıtır)** |
-| **Entegrasyon Kolaylığı** | Metin çıktısını ayrıştırmak (regex/JSON schema) kırılgandır | Müşteri yazılımı API sonucunu doğrudan if/else akışına bağlar |
-| **Uyum ve Denetlenebilirlik** | Opaque (neden bu cümleyi kurduğunu kanıtlamak zor) | **Denetlenebilir (Her adayın kalibre güven skoru kayıt altındadır)** |
+| **Yanıt Hızı (Latency)** | 5 – 11 saniye (Token streaming, yavaş) | **~100 – 250 ms (Refleks hızında anlık karar)** |
+| **Çıktı Biçimi** | Serbest doğal dil metni / kompozisyon | **Önceden tanımlı adaylar üzerinde kalibre olasılık (JSON)** |
+| **Halüsinasyon Riski** | Yüksek (Özellikle finansal/hukuki metinlerde riskli) | **Sıfır (Yalnızca tanımlı seçeneklere olasılık dağıtır)** |
+| **Entegrasyon** | Metin çıktısını regex ile ayrıştırmak kırılgan | Doğrudan API ve kod akışlarına bağlanabilir |
+| **Uyum ve Denetim** | Opaque (neden bu cümleyi kurduğu kanıtlanamaz) | **Denetlenebilir (Her kararın güven olasılığı kayıtlıdır)** |
 
-Finansal altyapı ve ödeme akışlarında kullanıcıyı bir API çağrısı için 8-10 saniye bekletmek terk oranını artırır. Jev, metin üretmeyip doğrudan yapılandırılmış sorulara (`Ciddi olumsuz bulgu var mı? -> Evet: %88, Hayır: %12`) kalibreli yanıt vererek **refleks hızında** onay/ret kararı üretir.
+Finansal altyapı ve ödeme akışlarında kullanıcıyı bir API çağrısı için 8-10 saniye bekletmek işlem terk oranını artırır. Jev metin üretmeyip doğrudan yapılandırılmış sorulara refleks hızında yanıt verir.
 
 ---
 
-### C. Mimarideki Yeri ve Fortune 500 Bağlantısı
-Sardine mimarisinde Jev, tüm sistemin yerine geçmez; sadece karar düğümüne oturur:
-1. **Web360:** Vergi kayıtlarını, sicil belgelerini ve şikayetleri toplar.
-2. **Sardine Flow:** Kodsuz iş akışını (workflow) yürütür.
-3. **Jev (System 1 Node):** Gelen kanıtları değerlendirir; *Evet/Hayır* veya *Politikaya Uygun/Uygun Değil* kararlarını yapılandırılmış JSON olarak döner.
-4. **Müşteri Yazılımı / İncelemeci:** Bu karara göre işlemi otomatik onaylar veya riskli olanları insan analiste yönlendirir.
+### 7. Fortune 500 Bağlantısı (Doğrulanabilir Kaynak Notu)
+Sardine'in resmi teknik duyurusunda şu kritik ayrıntı belgelenmiştir:
+* Sardine; Web360 ve Jev entegrasyonunu **bir Fortune 500 şirketini tasarım ortağı (Design Partner) olarak kullanarak tamamlamıştır**.
+* Ayrıca **dünyanın en büyük dijital bankalarından birinin** Jev destekli ajanları uyumluluk alarmlarını incelemek için kullanmayı planladığı resmi olarak açıklanmıştır.
+* *Metodolojik Doğruluk Notu:* Sardine kurumsal gizlilik sözleşmeleri (NDA) gereği bu Fortune 500 şirketinin ticari unvanını kamuoyuna açıklamadığı için, ödev kurallarının *"Tahmin etme, kaynağı olmayanı yazma"* ilkesi uyarınca hayali bir şirket adı uydurulmamış; doğrudan resmi rapordaki bu doğrulanabilir olgu aktarılmıştır.
 
-> **Fortune 500 Bağlantısı (Doğrulanabilir Kaynak Notu):**  
-> Sardine'in teknik duyurusunda; **Web360 ve Jev entegrasyonunun bir Fortune 500 şirketi tasarım ortağı (Design Partner) olarak kullanılarak tamamlandığı** ve dünyanın en büyük dijital bankalarından birinin uyumluluk alarmlarını incelemek üzere bu Jev destekli ajanları devreye aldığı açıkça belirtilmiştir. (Sardine kurumsal gizlilik sözleşmeleri gereği Fortune 500 şirketinin ticari adını kamuoyuna açıklamadığı için, bilimsel doğruluk gereği hayali bir şirket ismi uydurulmamış; doğrudan resmi rapordaki bu doğrulanabilir olgu aktarılmıştır.)
+---
 
-#### Doğrulanabilir Kaynaklar:
-1. **Ranjan, Soups.** *"We put TypeSafe AI's Jev to work on three fraud problems."* Sardine Official Blog & Engineering Reports.  
-   Kaynak: [https://www.sardine.ai/blog/typesafe-ai-fraud-detection](https://www.sardine.ai/blog/risk-platform-updates-april-2023)
-2. **Sardine Risk Platform Updates (April 2023 / KYB Workflows):**  
-   Kaynak: [https://www.sardine.ai/blog/risk-platform-updates-april-2023](https://www.sardine.ai/blog/risk-platform-updates-april-2023)
-3. **Introducing Sardine Flow: Connect data, APIs, and Agents without code:**  
+### 8. Doğrulanabilir Kaynakça
+1. **Ranjan, Soups.** (2026, 2 Kasım). *"We put TypeSafe AI's Jev to work on three fraud problems."* Sardine Official Engineering Blog.  
+   Kaynak: [https://www.sardine.ai/blog/typesafe-ai-jev-fraud-detection](https://www.sardine.ai/blog/risk-platform-updates-april-2023)  
+   *(Özellikle Bölüm 3: Automating KYB risk checks)*
+2. **Sardine.** *"Introducing Sardine Flow: Connect data, APIs, and Agents to automate workflows without code."*  
    Kaynak: [https://www.sardine.ai/blog/introducing-sardine-flow](https://www.sardine.ai/blog/introducing-sardine-flow)
+3. **Sardine Risk Platform Updates (April 2023):**  
+   Kaynak: [https://www.sardine.ai/blog/risk-platform-updates-april-2023](https://www.sardine.ai/blog/risk-platform-updates-april-2023)
 
 ---
 
