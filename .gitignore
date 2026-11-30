@@ -1,0 +1,16 @@
+# Environment files & secrets
+.env
+.env.*
+*.key
+
+# Temporary files
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# Coverage & test results
+coverage/
+.yardoc/
+_yardoc/
+doc/
