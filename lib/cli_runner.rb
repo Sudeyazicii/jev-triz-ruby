@@ -200,7 +200,11 @@ module Yenilik
 
     def read_input
       line = input_io.gets
-      line&.strip
+      return nil if line.nil?
+
+      # PowerShell borulamasından gelebilecek görünmez UTF-8 BOM (\uFEFF) karakterini temizle
+      cleaned = line.encode('UTF-8', invalid: :replace, undef: :replace).sub("\uFEFF", '')
+      cleaned.strip
     end
 
     def read_option_index(max_size)
