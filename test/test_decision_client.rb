@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'test_helper'
+begin
+  require_relative 'test_helper'
+rescue LoadError
+  require 'test_helper'
+end
 
 class TestDecisionClient < Minitest::Test
   def setup

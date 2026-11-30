@@ -144,24 +144,56 @@ module Yenilik
     end
 
     def calculate_candidate_weights(prompt, options, step)
-      # Semantik anahtar sözcük eşleştirme tablosu
+      # Semantik anahtar sözcük tablosu
       keyword_map = {
-        'latency' => ['yavaş', 'gecikme', 'latency', 'yavaşlık', 'ms', 'throughput', 'rps', 'zaman'],
+        'latency' => ['yavaş', 'gecikme', 'latency', 'yavaşlık', 'ms', 'throughput', 'rps', 'zaman', 'zaman aşımı'],
         'code_review' => ['kod inceleme', 'code review', 'darboğaz', 'pr', 'pull request', '10.000', 'teknik borç', 'kalite'],
-        'memory_bloat' => ['bellek', 'ram', 'memory', 'şişme', 'sızıntı', 'bloat', 'tüketim', 'oom'],
+        'memory_bloat' => ['bellek', 'ram', 'memory', 'şişme', 'sızıntı', 'bloat', 'tüketim', 'oom', 'oomkilled'],
         'distributed_consistency' => ['tutarsızlık', 'mikroservis', 'ağ', 'dağıtık', 'rpc', 'çökme', 'transaction'],
-        'cognitive_load' => ['karmaşıklık', 'bilişsel', 'spaghetti', 'anlaşılmıyor', 'okunamıyor', 'kaos'],
-        'caching' => ['önbellek', 'cache', 'redis', 'memoization'],
-        'async_queues' => ['kuyruk', 'queue', 'asenkron', 'arka plan', 'background', 'sidekiq'],
-        'parallelization' => ['paralel', 'eşzamanlı', 'threading', 'concurrent'],
-        'tiered_verification' => ['linter', 'kademeli', 'otomasyon', 'test', 'ci'],
-        'modular_boundaries' => ['modül', 'sınır', 'refactor', 'soyutlama'],
-        'memory_cost' => ['ram', 'bellek', 'şişme', 'önbellek şişer'],
-        'delivery_delay' => ['teslimat', 'yavaşlar', 'sürüm', 'gecik'],
-        'cpu_latency' => ['cpu', 'hesaplama', 'işlemci'],
-        'availability_drop' => ['erişilebilirlik', 'kesinti', 'cap']
+        'cognitive_load' => ['karmaşıklık', 'bilişsel', 'spaghetti', 'anlaşılmıyor', 'okunamıyor', 'kaos', 'soyutlama']
       }
 
+      # TRIZ Çelişki ve Çözüm Haritası (Probleme göre en yüksek olasılıklı çelişki ve çözümler)
+      triz_correlations = {
+        'latency' => {
+          contradictions: { 'memory_cost' => 3.5, 'architecture_complexity' => 2.0, 'consistency_risk' => 1.8 },
+          solutions: { 'caching' => 3.8, 'parallelization' => 2.2, 'async_queues' => 2.0, 'read_replicas' => 1.5 }
+        },
+        'code_review' => {
+          contradictions: { 'delivery_delay' => 3.5, 'developer_friction' => 2.2, 'ci_cost' => 1.8 },
+          solutions: { 'tiered_verification' => 3.8, 'micro_prs' => 2.4, 'ai_review_assist' => 2.0 }
+        },
+        'memory_bloat' => {
+          contradictions: { 'cpu_latency' => 3.5, 'throughput_drop' => 2.0, 'code_readability' => 1.5 },
+          solutions: { 'streaming_processing' => 3.8, 'object_pooling' => 2.2, 'offload_storage' => 1.8 }
+        },
+        'distributed_consistency' => {
+          contradictions: { 'availability_drop' => 3.5, 'latency_spike' => 2.4, 'deadlock_risk' => 1.8 },
+          solutions: { 'saga_pattern' => 3.6, 'eventual_consistency' => 2.8, 'outbox_pattern' => 2.0 }
+        },
+        'cognitive_load' => {
+          contradictions: { 'rigidity' => 3.2, 'abstraction_leak' => 2.2, 'runtime_overhead' => 1.8 },
+          solutions: { 'modular_boundaries' => 3.6, 'convention_over_config' => 2.5, 'anti_corruption_layer' => 2.0 }
+        }
+      }
+
+      # Prompt hangi temel problemle ilişkili?
+      detected_problem = keyword_map.keys.max_by do |prob_key|
+        keywords = keyword_map.fetch(prob_key, [])
+        keywords.count { |kw| prompt.include?(kw) }
+      end
+
+      detected_match_count = keyword_map.fetch(detected_problem, []).count { |kw| prompt.include?(kw) }
+
+      # Eğer hiçbir problemle anlamlı eşleşme yoksa fail-closed: other_none yükselt
+      if detected_match_count.zero?
+        return options.each_with_object({}) do |opt, hash|
+          key = opt.fetch(:key)
+          hash[key] = (key == 'other_none' ? 0.85 : 0.05)
+        end
+      end
+
+      # Aday ağırlıklarını hesapla
       options.each_with_object({}) do |opt, hash|
         key = opt.fetch(:key)
         if key == 'other_none'
@@ -169,18 +201,17 @@ module Yenilik
           next
         end
 
-        score = 0.20 # Taban a-priori olasılık ağırlığı
-        keywords = keyword_map.fetch(key, [])
-        matches = keywords.count { |kw| prompt.include?(kw) }
-        score += (matches * 1.8)
+        score = 0.20 # Taban olasılık ağırlığı
 
-        # Doğal çelişki/çözüm korelasyonu
-        if step == :contradiction && prompt.include?('yavaş') && key == 'memory_cost'
-          score += 2.0
-        elsif step == :solution && prompt.include?('yavaş') && key == 'caching'
-          score += 2.5
-        elsif step == :solution && prompt.include?('kod') && key == 'tiered_verification'
-          score += 2.8
+        if step == :problem
+          kw_count = keyword_map.fetch(key, []).count { |kw| prompt.include?(kw) }
+          score += (kw_count * 2.5)
+        elsif step == :contradiction
+          corr = triz_correlations.dig(detected_problem, :contradictions, key) || 0.0
+          score += (corr * 2.2)
+        elsif step == :solution
+          corr = triz_correlations.dig(detected_problem, :solutions, key) || 0.0
+          score += (corr * 2.2)
         end
 
         hash[key] = score
