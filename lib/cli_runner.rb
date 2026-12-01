@@ -106,7 +106,7 @@ module Yenilik
       output_io.puts " 🚀 YAZILIM MÜHENDİSLİĞİ İÇİN YENİLİK ALGORİTMASI (TRIZ + SYSTEM 1 JEV) 🚀 "
       output_io.puts ("=" * 82)
       output_io.puts "Hız: Düşünce Hızı vs. Işık Hızı | System 1 Karar Modeli vs. TRIZ Çelişki Matrisi"
-      output_io.puts "Motor Durumu: #{client.live_api_configured? ? '🟢 CANLI API (TypeSafe Jev/Decision API)' : '🟡 YEREL REFLEKS MOTORU (System 1 Calibrated Engine)'}"
+      output_io.puts "Motor Durumu: #{client.engine_mode_label}"
       output_io.puts ("-" * 82)
     end
 
@@ -119,39 +119,35 @@ module Yenilik
       output_io.puts "  [0] Kendi problemimi / niyetimi serbest metin olarak yazacağım"
       output_io.puts "  [Q] Çıkış"
 
-      output_io.print "\nSeçiminiz (1-5, 0 veya Q): "
-      choice = read_input
+      loop do
+        output_io.print "\nSeçiminiz (1-5, 0 veya Q): "
+        choice = read_input
 
-      return nil if choice.nil? || choice.downcase == 'q'
+        return nil if choice.nil? || choice.downcase == 'q'
 
-      if choice == '0'
-        output_io.print "\nLütfen yaşadığınız yazılım mühendisliği problemini yazın: "
-        custom_text = read_input
-        custom_text = 'Uygulamam çok yavaş' if custom_text.nil? || custom_text.strip.empty?
-        { title: 'Özel Mühendislik Problemi', intent: custom_text.strip }
-      else
+        if choice == '0'
+          output_io.print "\nLütfen yaşadığınız yazılım mühendisliği problemini yazın: "
+          custom_text = read_input
+          custom_text = 'Uygulamam çok yavaş' if custom_text.nil? || custom_text.strip.empty?
+          return { title: 'Özel Mühendislik Problemi', intent: custom_text.strip }
+        end
+
         found = PRESET_SCENARIOS.find { |s| s[:id] == choice }
-        found || PRESET_SCENARIOS.first
+        return found if found
+
+        output_io.puts "⚠️ Geçersiz seçim. Lütfen 1-5 arası bir numara, 0 veya Q girin."
       end
     end
 
     def step_2_select_problem(intent)
       output_io.puts "\n[ADIM 2] — İYİLEŞTİRİLECEK ASIL PROBLEMİ SEÇİN (Kullanıcı vs. Karar Modeli)"
       output_io.puts "Niyet: \"#{intent}\""
-      output_io.puts "Siz seçiminizi yaparken System 1 modeli arka planda kalibre olasılıklarını hesaplar."
+      output_io.puts "Siz seçiminizi yaparken System 1 modeli arka planda paralel olarak olasılıkları hesaplar (yanıt gizlidir)."
 
       options = matrix.problems_with_fail_closed
       display_options(options)
 
-      output_io.print "\nSizin Tercihiniz (1-#{options.size}): "
-      selected_idx = read_option_index(options.size)
-      user_choice = options[selected_idx]
-
-      # Paralelde Karar Modeli Seçimi
-      output_io.puts "⚡ System 1 karar modeli seçenekleri değerlendiriyor..."
-      model_result = client.decide(prompt: intent, options: options, step: :problem)
-
-      [user_choice, model_result]
+      run_parallel_decision_step(options: options, prompt: intent, step: :problem)
     end
 
     def step_3a_select_contradiction(intent, problem_key)
@@ -161,15 +157,8 @@ module Yenilik
       options = matrix.contradictions_for(problem_key)
       display_options(options)
 
-      output_io.print "\nSizin Tercihiniz (1-#{options.size}): "
-      selected_idx = read_option_index(options.size)
-      user_choice = options[selected_idx]
-
       prompt = "#{intent} | İyileştirilmek istenen: #{problem_key}"
-      output_io.puts "⚡ Model çelişki adayları için olasılık dağılımı üretiyor..."
-      model_result = client.decide(prompt: prompt, options: options, step: :contradiction)
-
-      [user_choice, model_result]
+      run_parallel_decision_step(options: options, prompt: prompt, step: :contradiction)
     end
 
     def step_3b_select_solution(intent, problem_key, contradiction_key)
@@ -179,13 +168,21 @@ module Yenilik
       options = matrix.solutions_for(problem_key, contradiction_key)
       display_options(options)
 
-      output_io.print "\nSizin Tercihiniz (1-#{options.size}): "
+      prompt = "#{intent} | Problem: #{problem_key} | Çelişki: #{contradiction_key}"
+      run_parallel_decision_step(options: options, prompt: prompt, step: :solution)
+    end
+
+    def run_parallel_decision_step(options:, prompt:, step:)
+      # Model kullanıcı düşünürken arka planda paralel çalışır; sonucu gizli tutar
+      model_thread = Thread.new do
+        client.decide(prompt: prompt, options: options, step: step)
+      end
+
       selected_idx = read_option_index(options.size)
       user_choice = options[selected_idx]
 
-      prompt = "#{intent} | Problem: #{problem_key} | Çelişki: #{contradiction_key}"
-      output_io.puts "⚡ Model çözüm ilkelerini ağırlıklandırıyor..."
-      model_result = client.decide(prompt: prompt, options: options, step: :solution)
+      output_io.puts "⚡ Paralel System 1 karar modeli değerlendirmesi kaydedildi (karne adımında açıklanacak)."
+      model_result = model_thread.value
 
       [user_choice, model_result]
     end
@@ -208,13 +205,17 @@ module Yenilik
     end
 
     def read_option_index(max_size)
-      val = read_input
-      num = val.to_i
-      if num >= 1 && num <= max_size
-        num - 1
-      else
-        # Geçersiz girişte ilk seçeneği varsayılan al
-        0
+      loop do
+        output_io.print "\nSizin Tercihiniz (1-#{max_size}): "
+        val = read_input
+        return 0 if val.nil?
+
+        if val.match?(/\A\d+\z/)
+          num = val.to_i
+          return num - 1 if num >= 1 && num <= max_size
+        end
+
+        output_io.puts "⚠️ Lütfen 1 ile #{max_size} arasında geçerli bir sayı girin."
       end
     end
   end

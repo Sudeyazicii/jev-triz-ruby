@@ -7,7 +7,7 @@ A Ruby 3.4 CLI application integrating GenAI System 1 Decision Models (TypeSafe 
 ## Rules & Disciplines
 1. **Ruby Version**: Ruby 3.4 (`.ruby-version`).
 2. **Standard Library Only**: No external gems required (`net/http`, `uri`, `json`, `minitest`).
-3. **Secret Hygiene**: API keys are NEVER hardcoded. Read strictly via `ENV.fetch('DECISION_API_KEY', nil)` or `ENV.fetch('JEV_API_KEY', nil)`.
+3. **Secret Hygiene**: API keys are NEVER hardcoded. Read strictly via `ENV.fetch('JEV_API_KEY', nil)`, `ENV.fetch('DECISION_API_KEY', nil)`, or `ENV.fetch('GEMINI_API_KEY', nil)`.
 4. **Defensive Coding**:
    - Safe navigation: `dig`, `fetch`, `&.` to prevent silent nil errors.
    - String vs Symbol key separation maintained consistently.
@@ -28,11 +28,12 @@ A Ruby 3.4 CLI application integrating GenAI System 1 Decision Models (TypeSafe 
   ```
 - Run Unit Tests:
   ```bash
-  ruby -Ilib:test test/test_all.rb
+  ruby -Ilib -Itest test/test_all.rb
   ```
   Or individually:
   ```bash
-  ruby -Ilib:test test/test_triz_matrix.rb
-  ruby -Ilib:test test/test_decision_client.rb
-  ruby -Ilib:test test/test_scorecard.rb
+  ruby -Ilib -Itest test/test_triz_matrix.rb
+  ruby -Ilib -Itest test/test_decision_client.rb
+  ruby -Ilib -Itest test/test_scorecard.rb
+  ruby -Ilib -Itest test/test_cli_runner.rb
   ```

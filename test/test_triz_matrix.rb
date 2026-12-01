@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+$LOAD_PATH.unshift('test') if Dir.exist?('test') && !$LOAD_PATH.include?('test')
+
 begin
   require_relative 'test_helper'
 rescue LoadError

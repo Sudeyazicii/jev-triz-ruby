@@ -1,25 +1,10 @@
 # frozen_string_literal: true
 
-begin
-  require_relative 'test_helper'
-rescue LoadError
-  require 'test_helper'
-end
+$LOAD_PATH.unshift('test') if Dir.exist?('test') && !$LOAD_PATH.include?('test')
+$LOAD_PATH.unshift('lib') if Dir.exist?('lib') && !$LOAD_PATH.include?('lib')
 
-begin
-  require_relative 'test_triz_matrix'
-rescue LoadError
-  require 'test_triz_matrix'
-end
-
-begin
-  require_relative 'test_decision_client'
-rescue LoadError
-  require 'test_decision_client'
-end
-
-begin
-  require_relative 'test_scorecard'
-rescue LoadError
-  require 'test_scorecard'
-end
+require 'test_helper'
+require 'test_triz_matrix'
+require 'test_decision_client'
+require 'test_scorecard'
+require 'test_cli_runner'

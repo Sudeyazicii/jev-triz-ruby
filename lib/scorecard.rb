@@ -47,7 +47,7 @@ module Yenilik
     def average_latency_ms
       return 0.0 if @steps.empty?
 
-      total_lat = @steps.sum { |s| s.model_result&.latency_ms || 120.0 }
+      total_lat = @steps.sum { |s| s.model_result&.latency_ms || 0.0 }
       (total_lat / @steps.size).round(2)
     end
 
@@ -97,9 +97,7 @@ module Yenilik
       top_candidate = sorted.first
       second_candidate = sorted[1]
 
-      top_key = top_candidate ? top_candidate.fetch(:key) : nil
       top_prob = top_candidate ? top_candidate.fetch(:probability) : 0.0
-      second_key = second_candidate ? second_candidate.fetch(:key) : nil
       second_prob = second_candidate ? second_candidate.fetch(:probability) : 0.0
 
       user_idx = sorted.find_index { |p| p.fetch(:key) == user_key }
@@ -150,13 +148,13 @@ module Yenilik
         sec_item = probs[1] || { label: 'Yok', probability: 0.0 }
         top_pct = (top_item.fetch(:probability, 0.0) * 100.0).round(1)
         sec_pct = (sec_item.fetch(:probability, 0.0) * 100.0).round(1)
-        lat_ms = (step.model_result.latency_ms || 120.0).round(1)
+        lat_ms = (step.model_result.latency_ms || 0.0).round(2)
 
         output << "Adım #{idx + 1} [#{step.step_name}]:"
         output << "  • Sizin Seçiminiz : #{step.user_label}"
         output << "  • Model Kararı    : %#{top_pct} #{top_item.fetch(:label)}"
         output << "    (2. Güçlü Aday) : %#{sec_pct} #{sec_item.fetch(:label)}"
-        output << "  • Model Yanıt Hızı: #{lat_ms} ms (System 1 Refleks Karar)"
+        output << "  • Model Yanıt Hızı: #{format('%.2f', lat_ms)} ms (Canlı Ölçüm)"
         output << "  • Değerlendirme   : #{step.feedback_note}"
         output << "  • Ceza / Puan     : +#{step.penalty_points} Ceza Puanı | Kazanılan: #{step.score_earned} Puan"
         output << ("-" * 82)
@@ -167,14 +165,15 @@ module Yenilik
       output << "  • Toplam Başarı Skoru: #{@total_score} / 300 puan"
       output << "  • Seviye / Unvan     : #{rank_info[:color]}#{rank_info[:rank]}\e[0m"
       output << "  • Kazanılan Rozet    : #{rank_info[:badge]}"
-      output << "  • Juri Yorumu        : #{rank_info[:comment]}"
+      output << "  • Jüri Yorumu        : #{rank_info[:comment]}"
       output << "\n⚡ HIZ VE PERFORMANS KARŞILAŞTIRMASI (System 1 vs. System 2):"
-      output << "  • Model Refleks Süresi (Ortalama) : #{avg_lat} ms"
-      output << "  • Tipik Generative LLM Süresi     : #{GENERATIVE_LLM_BASELINE_MS.to_i} ms"
+      output << "  • Model Yanıt Süresi (Ortalama)   : #{format('%.2f', avg_lat)} ms (Process.clock_gettime canlı ölçüm)"
+      output << "  • Tipik Generative LLM Süresi     : #{GENERATIVE_LLM_BASELINE_MS.to_i} ms (~5.000–11.000 ms aralığı)"
       output << "  • Hız Çarpanı (Speedup)           : 🚀 \e[32;1m#{speedup}x DAHA HIZLI\e[0m"
       output << "  • Neden Hızlı?                     : Sayfalarca metin üretmek (token streaming) yerine,"
       output << "                                      önceden tanımlı aday kümesi üzerinde tek-adımda"
       output << "                                      kalibreli olasılık dağılımı hesaplanır."
+      output << "                                      (Canlı TypeSafe Jev API ~100–250 ms; yerel motor ~<1 ms)"
       output << ("=" * 82) + "\n"
 
       output.join("\n")

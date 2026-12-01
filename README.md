@@ -99,10 +99,10 @@ Sardine'in resmi teknik duyurusunda şu kritik ayrıntı belgelenmiştir:
 
 ### 8. Doğrulanabilir Kaynakça
 1. **Ranjan, Soups.** (2026, 2 Kasım). *"We put TypeSafe AI's Jev to work on three fraud problems."* Sardine Official Engineering Blog.  
-   Kaynak: [https://www.sardine.ai/blog/typesafe-ai-jev-fraud-detection](https://www.sardine.ai/blog/risk-platform-updates-april-2023)  
-   *(Özellikle Bölüm 3: Automating KYB risk checks)*
-2. **Sardine.** *"Introducing Sardine Flow: Connect data, APIs, and Agents to automate workflows without code."*  
-   Kaynak: [https://www.sardine.ai/blog/introducing-sardine-flow](https://www.sardine.ai/blog/introducing-sardine-flow)
+   Kaynak: [https://www.sardine.ai/blog/typesafe-ai-jev-fraud-detection](https://www.sardine.ai/blog/typesafe-ai-jev-fraud-detection)  
+   *(Özellikle "Automating KYB risk checks" bölümü ve Fortune 500 tasarım ortağı açıklaması)*
+2. **Sardine.** *"Sardine Flow: Workflow Automation."*  
+   Kaynak: [https://www.sardine.ai/blog/sardine-flow](https://www.sardine.ai/blog/sardine-flow)
 3. **Sardine Risk Platform Updates (April 2023):**  
    Kaynak: [https://www.sardine.ai/blog/risk-platform-updates-april-2023](https://www.sardine.ai/blog/risk-platform-updates-april-2023)
 
@@ -141,7 +141,7 @@ flowchart TD
 
 * **Ruby 3.4 Uyumlu:** `.ruby-version` dosyasında `3.4` tanımlıdır.
 * **Sıfır Dış Bağımlılık:** Sadece Ruby standart kütüphanesi (`net/http`, `json`, `uri`, `minitest`) kullanılmıştır; `bundle install` gerektirmez.
-* **Secret Hygiene (Gizlilik Güvencesi):** API anahtarı asla koda gömülmez. `ENV.fetch('DECISION_API_KEY', nil)` veya `ENV.fetch('JEV_API_KEY', nil)` ile okunur. Anahtar yoksa sistem otomatik olarak yerel kalibre karar motoruna geçer.
+* **Secret Hygiene (Gizlilik Güvencesi):** API anahtarı asla koda gömülmez. `ENV.fetch('JEV_API_KEY', nil)`, `ENV.fetch('DECISION_API_KEY', nil)` veya `ENV.fetch('GEMINI_API_KEY', nil)` ile okunur. Anahtar yoksa sistem otomatik olarak yerel kalibre karar motoruna geçer.
 * **Defansif Kodlama:**
   - Sessiz nil hatalarına karşı `dig`, `fetch`, `&.` kullanılmıştır.
   - String vs Symbol anahtar ayrımı katı biçimde korunmuştur.
@@ -154,7 +154,7 @@ flowchart TD
 ## 4. 100 PUANLIK KRİTERLERİN KARŞILANMASI
 
 1. **Canlı Latency (Yanıt Süresi) Ölçümü:**
-   Modelin yanıt süresi `Process.clock_gettime(Process::CLOCK_MONOTONIC)` ile canlı olarak milisaniye (ms) cinsinden ölçülür. Tipik bir Generative LLM (~7500 ms) ile System 1 refleksi (~120-180 ms) kıyaslanarak hız çarpanı (**~50x - 65x daha hızlı**) karneye yansıtılır.
+   Modelin yanıt süresi `Process.clock_gettime(Process::CLOCK_MONOTONIC)` ile canlı olarak milisaniye (ms) cinsinden ölçülür. Tipik bir Generative LLM (~7500 ms) ile System 1 karar motoru süresi canlı kıyaslanarak hız çarpanı karneye yansıtılır.
 2. **Fail-Closed Koruması:**
    Her adımda `other_none` seçeneği mevcuttur. Modelin en yüksek olasılığı güven eşiğinin (`0.22`) altında kaldığında veya anlamsız girdilerde sistem *fail-closed* moduna geçer ve kullanıcıyı uyarır.
 3. **Zengin Oyunlaştırma & Çoklu Tur Desteği:**
@@ -169,19 +169,23 @@ flowchart TD
 # Yerel kalibre System 1 motoru ile doğrudan çalıştırma:
 ruby yenilik.rb
 
-# Canlı TypeSafe Jev / Decision API anahtarı ile çalıştırma (opsiyonel):
-DECISION_API_KEY="your-api-key" ruby yenilik.rb
+# Canlı TypeSafe Jev API (https://api.typesafe.ai/v1/systemone) ile çalıştırma (opsiyonel):
+JEV_API_KEY="your-api-key" ruby yenilik.rb
+
+# Veya ücretsiz Gemini Decision API (structured JSON schema) ile çalıştırma (opsiyonel):
+GEMINI_API_KEY="your-gemini-key" ruby yenilik.rb
 ```
 
 ### Minitest Birim Testlerini Çalıştırma:
 ```bash
 # Tüm testleri çalıştırma (Ağ gerektirmez - Hepsi yeşil):
-ruby -Ilib:test test/test_all.rb
+ruby -Ilib -Itest test/test_all.rb
 
 # Veya modüler testleri tek tek çalıştırma:
-ruby -Ilib:test test/test_triz_matrix.rb
-ruby -Ilib:test test/test_decision_client.rb
-ruby -Ilib:test test/test_scorecard.rb
+ruby -Ilib -Itest test/test_triz_matrix.rb
+ruby -Ilib -Itest test/test_decision_client.rb
+ruby -Ilib -Itest test/test_scorecard.rb
+ruby -Ilib -Itest test/test_cli_runner.rb
 ```
 
 ---
@@ -199,26 +203,26 @@ Model Motoru    : TypeSafe Jev / Calibrated Decision Engine (Local Reflex)
 ----------------------------------------------------------------------------------
 Adım 1 [İyileştirilecek Problem]:
   • Sizin Seçiminiz : Yüksek Yanıt Süresi / Gecikme (Latency & Throughput)
-  • Model Kararı    : %69.8 Yüksek Yanıt Süresi / Gecikme (Latency & Throughput)
-    (2. Güçlü Aday) : %7.6 Dağıtık Sistem Tutarsızlığı & Ağ Kırılganlığı (Consistency & Failure)
-  • Model Yanıt Hızı: 124.3 ms (System 1 Refleks Karar)
-  • Değerlendirme   : 🎯 Kusursuz Uyum! Model %69.8 ile 'Yüksek Yanıt Süresi / Gecikme (Latency & Throughput)' demişti. (0 Ceza)
+  • Model Kararı    : %90.1 Yüksek Yanıt Süresi / Gecikme (Latency & Throughput)
+    (2. Güçlü Aday) : %2.3 Kod İnceleme & Teknik Borç Darboğazı (Review & Tech Debt)
+  • Model Yanıt Hızı: 0.13 ms (Canlı Ölçüm)
+  • Değerlendirme   : 🎯 Kusursuz Uyum! Model %90.1 ile 'Yüksek Yanıt Süresi / Gecikme (Latency & Throughput)' demişti. (0 Ceza)
   • Ceza / Puan     : +0 Ceza Puanı | Kazanılan: 100 Puan
 ----------------------------------------------------------------------------------
 Adım 2 [Çelişki (Bozulan Parametre)]:
   • Sizin Seçiminiz : Bellek ve Kaynak Tüketimi Artar (Önbellek şişer)
-  • Model Kararı    : %64.9 Bellek ve Kaynak Tüketimi Artar (Önbellek şişer)
-    (2. Güçlü Aday) : %8.8 Sistem Erişilebilirliği (Availability) Düşer (CAP Teoremi)
-  • Model Yanıt Hızı: 118.7 ms (System 1 Refleks Karar)
-  • Değerlendirme   : 🎯 Kusursuz Uyum! Model %64.9 ile 'Bellek ve Kaynak Tüketimi Artar (Önbellek şişer)' demişti. (0 Ceza)
+  • Model Kararı    : %46.2 Bellek ve Kaynak Tüketimi Artar (Önbellek şişer)
+    (2. Güçlü Aday) : %26.9 Asenkron / Dağıtık Mantık Mimari Karmaşıklığı Artırır
+  • Model Yanıt Hızı: 0.06 ms (Canlı Ölçüm)
+  • Değerlendirme   : 🎯 Kusursuz Uyum! Model %46.2 ile 'Bellek ve Kaynak Tüketimi Artar (Önbellek şişer)' demişti. (0 Ceza)
   • Ceza / Puan     : +0 Ceza Puanı | Kazanılan: 100 Puan
 ----------------------------------------------------------------------------------
 Adım 3 [TRIZ Çözüm İlkesi]:
   • Sizin Seçiminiz : Paralelleştirme & İş Bölümleme (TRIZ: Bölümleme / #1)
-  • Model Kararı    : %68.4 Önbellekleme & Memoization (TRIZ: Ön Eylem / #10)
-    (2. Güçlü Aday) : %16.2 Paralelleştirme & İş Bölümleme (TRIZ: Bölümleme / #1)
-  • Model Yanıt Hızı: 131.2 ms (System 1 Refleks Karar)
-  • Değerlendirme   : 💡 Mantıklı Alternatif! Model %68.4 ile 'Önbellekleme & Memoization (TRIZ: Ön Eylem / #10)' (2. güçlü: %16.2 'Paralelleştirme & İş Bölümleme (TRIZ: Bölümleme / #1)') demişti. (2 Ceza)
+  • Model Kararı    : %39.0 Önbellekleme & Memoization (TRIZ: Ön Eylem / #10)
+    (2. Güçlü Aday) : %23.0 Paralelleştirme & İş Bölümleme (TRIZ: Bölümleme / #1)
+  • Model Yanıt Hızı: 0.60 ms (Canlı Ölçüm)
+  • Değerlendirme   : 💡 Mantıklı Alternatif! Model %39.0 ile 'Önbellekleme & Memoization (TRIZ: Ön Eylem / #10)' (2. güçlü: %23.0 'Paralelleştirme & İş Bölümleme (TRIZ: Bölümleme / #1)') demişti. (2 Ceza)
   • Ceza / Puan     : +2 Ceza Puanı | Kazanılan: 75 Puan
 ----------------------------------------------------------------------------------
 
@@ -227,15 +231,16 @@ Adım 3 [TRIZ Çözüm İlkesi]:
   • Toplam Başarı Skoru: 275 / 300 puan
   • Seviye / Unvan     : Baş Sistem Mimarı (Principal Architect)
   • Kazanılan Rozet    : ⚡ [SİSTEM 1 HIZ & KARAR ROZETİ]
-  • Juri Yorumu        : Çok güçlü mühendislik sezgisi. Alternatif TRIZ çözümleriyle yüksek verim yakaladınız.
+  • Jüri Yorumu        : Çok güçlü mühendislik sezgisi. Alternatif TRIZ çözümleriyle yüksek verim yakaladınız.
 
 ⚡ HIZ VE PERFORMANS KARŞILAŞTIRMASI (System 1 vs. System 2):
-  • Model Refleks Süresi (Ortalama) : 124.73 ms
-  • Tipik Generative LLM Süresi     : 7500 ms
-  • Hız Çarpanı (Speedup)           : 🚀 60.1x DAHA HIZLI
+  • Model Yanıt Süresi (Ortalama)   : 0.26 ms (Process.clock_gettime canlı ölçüm)
+  • Tipik Generative LLM Süresi     : 7500 ms (~5.000–11.000 ms aralığı)
+  • Hız Çarpanı (Speedup)           : 🚀 28846.2x DAHA HIZLI
   • Neden Hızlı?                     : Sayfalarca metin üretmek (token streaming) yerine,
                                       önceden tanımlı aday kümesi üzerinde tek-adımda
                                       kalibreli olasılık dağılımı hesaplanır.
+                                      (Canlı TypeSafe Jev API ~100–250 ms; yerel motor ~<1 ms)
 ==================================================================================
 ```
 
@@ -252,13 +257,14 @@ Adım 3 [TRIZ Çözüm İlkesi]:
 ├── README.md                      # Detaylı araştırma, kurulum, mimari ve örnek karne çıktısı
 ├── yenilik.rb                     # CLI uygulaması giriş noktası (executable)
 ├── lib/
-│   ├── cli_runner.rb              # İnteraktif terminal arayüzü ve tur yöneticisi
-│   ├── decision_client.rb         # TypeSafe Jev API & Kalibre System 1 karar motoru
+│   ├── cli_runner.rb              # İnteraktif terminal arayüzü, paralel model iş parçacığı ve tur yöneticisi
+│   ├── decision_client.rb         # TypeSafe Jev / Gemini Decision API & Kalibre System 1 motoru
 │   ├── scorecard.rb               # Oyunlaştırma, ceza hesabı, canlı hız kıyaslaması ve karne
 │   └── triz_matrix.rb             # TRIZ yazılım mühendisliği çelişki ve çözüm matrisi
 └── test/
     ├── test_all.rb                # Tüm testleri toplu çalıştıran suite
-    ├── test_decision_client.rb    # Karar motoru, normalizasyon ve fail-closed testleri
+    ├── test_cli_runner.rb         # Uçtan uca 4 adımlı CLI akış testi
+    ├── test_decision_client.rb    # TypeSafe Jev / Gemini API stub, normalizasyon ve fail-closed testleri
     ├── test_helper.rb             # Minitest yapılandırması
     ├── test_scorecard.rb          # Ceza hesabı, hız kıyaslaması ve rozet testleri
     └── test_triz_matrix.rb        # TRIZ seçenekleri ve çelişki matrisi testleri
