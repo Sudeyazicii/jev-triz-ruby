@@ -1,0 +1,48 @@
+vaka:
+  numara: 27
+  ogrenci: "Sudenur Yazıcı"
+  ad: "Üniversite ÖBS — Ders Seçim Haftası Kayıt Yükü Krizi"
+  kim_aci_cekiyor: "Öğrenciler (zaman aşımı ve ders alamama) ve Sistem/DevOps ekibi (DB kilitlenmesi ve çökme)"
+  iyilesen: "Herkesin aynı anda erişimi — İlk denemede başarılı erişim oranı (%) ve yanıt süresi (ms)"
+  bozulan: "Sistem kararlılığı — Hata / 503 zaman aşımı oranı (%) ve veritabanı kilit çakışması (adet)"
+  triz_cozum: "#1 Bölümleme (Zamanda Ayırma — sınıf/grup bazlı zaman dilimleri) + #10 Ön Eylem (kayıt penceresi öncesi önkoşul ve kredi doğrulaması)"
+
+karar_noktasi:
+  soru: "Ders seçim haftası yüksek yük ve kontenjan baskısı altında bu öğrenci talebi nasıl yönlendirilmeli?"
+  secenekler:
+    - kod: kayit
+      etiket: "Kayıt"
+      aciklama: "Önkoşul ve kredi uygun, kontenjan açık — dersi doğrudan kaydet."
+    - kod: bekleme_listesi
+      etiket: "Bekleme Listesi"
+      aciklama: "Kontenjan dolu veya yoğunluk sınırda — öğrenciyi adil sıraya al."
+    - kod: danismana_yonlendir
+      etiket: "Danışmana Yönlendir"
+      aciklama: "Saat çakışması, önkoşul eksiği veya kredi aşımı var — akademik danışman onayı gerekir."
+    - kod: hicbiri
+      etiket: "Hiçbiri"
+      aciklama: "Veri eksik, çelişkili veya güven eşiği altında — program cevap uydurmaz, güvenli incelemeye alır."
+
+triz_matrisi:
+  varsayilan_cozumler:
+    - bolumleme_zaman_dilimi
+    - on_eylem_on_dogrulama
+    - kosulda_ayirma_jev_esigi
+    - geri_besleme_bekleme_listesi
+  hucreler:
+    - iyilesen: ayni_anda_erisim
+      bozulan: sistem_kararliligi
+      cozumler:
+        - bolumleme_zaman_dilimi
+        - on_eylem_on_dogrulama
+        - kosulda_ayirma_jev_esigi
+    - iyilesen: kayit_hizi
+      bozulan: veri_tutarliligi
+      cozumler:
+        - on_eylem_on_dogrulama
+        - geri_besleme_bekleme_listesi
+    - iyilesen: adil_kontenjan
+      bozulan: danisman_yuku
+      cozumler:
+        - kosulda_ayirma_jev_esigi
+        - bolumleme_zaman_dilimi
