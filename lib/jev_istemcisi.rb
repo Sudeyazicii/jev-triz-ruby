@@ -12,7 +12,7 @@ module Yenilik
   class JevIstemcisi
     TYPESAFE_ENDPOINT = 'https://api.typesafe.ai/v1/systemone'
     DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
-    TIMEOUT_SAN = 5
+    TIMEOUT_SAN = 15
 
     attr_reader :jev_anahtari, :gemini_anahtari, :endpoint_uri
 
@@ -171,6 +171,7 @@ module Yenilik
         }],
         generationConfig: {
           temperature: 0.0,
+          thinkingConfig: { thinkingBudget: 0 },
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
